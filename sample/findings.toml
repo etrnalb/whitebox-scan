@@ -1,0 +1,188 @@
+[engagement]
+sample = false
+client = "Acme Corp (sample)"
+title = "White-Box Source Code Review"
+tester = "Brandon Guevara Mayorga"
+dates = "7 December 2026"
+scope = [
+    "/home/b/whitebox-scan/sample/vulnerable_app",
+]
+summary = "whitebox-scan found 13 issues in this sample app: a hardcoded AWS key, five injection/eval/deserialization bugs, disabled TLS verification in two languages, a weak hash in two languages, and two dependencies (requests, lodash) with known CVEs."
+
+[[finding]]
+id = "CODE-secret-aws-access-key"
+title = "Hardcoded AWS access key ID"
+severity = "critical"
+affected = "app.py"
+description = "An AWS access key ID is hardcoded in source."
+impact = "Anyone with read access to this code, or to its git history, can use this credential as if they were an authorized user or service."
+evidence = "app.py:10: AWS_ACCESS_KEY_ID = \"AK…redacted…LE\"  # AWS's own documented placeholder, not a real key"
+remediation = "Remove the key from source and rotate it in IAM. Load credentials from the environment, a secrets manager, or an instance/task role instead."
+cwe = [
+    "CWE-798",
+]
+
+[[finding]]
+id = "CODE-tls-verification-disabled-python"
+title = "TLS certificate verification disabled"
+severity = "high"
+affected = "app.py"
+description = "A request is made with certificate verification turned off, which allows a machine-in-the-middle to intercept or tamper with it unnoticed."
+impact = "A network-level attacker can intercept or alter this connection without being detected."
+evidence = "app.py:28: return requests.get(url, verify=False)  # F-TLS: disables certificate checking"
+remediation = "Remove verify=False. If an internal CA is involved, point verify at that CA's certificate bundle instead of disabling verification."
+cwe = [
+    "CWE-295",
+]
+
+[[finding]]
+id = "CODE-injection-eval-python"
+title = "Use of eval()/exec() on dynamic input"
+severity = "high"
+affected = "app.py"
+description = "eval()/exec() run arbitrary code; if any part of the argument comes from a user, this is remote code execution."
+impact = "If any part of this input can be influenced by a user, an attacker could run their own commands or queries instead of the intended ones."
+evidence = "app.py:36: return eval(expression)  # F-EVAL: arbitrary code execution if expression is user input"
+remediation = "Avoid eval()/exec(). Use ast.literal_eval() for data, or a specific parser for the actual format involved."
+cwe = [
+    "CWE-95",
+]
+
+[[finding]]
+id = "CODE-injection-shell-python"
+title = "Shell command built from a variable"
+severity = "high"
+affected = "app.py"
+description = "A shell command is built with string formatting/concatenation or run with shell=True; if any part comes from a user, this is command injection."
+impact = "If any part of this input can be influenced by a user, an attacker could run their own commands or queries instead of the intended ones."
+evidence = "app.py:20: subprocess.run(f\"tar -czf backup.tgz {filename}\", shell=True)  # F-SHELL: filename is attacker-controlled"
+remediation = "Pass a list of arguments to subprocess with shell=False (the default), and never build a shell string from untrusted input."
+cwe = [
+    "CWE-78",
+]
+
+[[finding]]
+id = "CODE-injection-sql-python"
+title = "SQL query built from a variable"
+severity = "high"
+affected = "app.py"
+description = "A SQL query is built with an f-string, % formatting, .format(), or concatenation rather than passed as separate parameters; if any part comes from a user, this is SQL injection."
+impact = "If any part of this input can be influenced by a user, an attacker could run their own commands or queries instead of the intended ones."
+evidence = "app.py:15: cur.execute(f\"SELECT * FROM users WHERE id = {user_id}\")  # F-SQLI: should use a parameter"
+remediation = "Pass values as query parameters (the DB-API placeholder style, e.g. cursor.execute(sql, params)), never interpolated into the query text."
+cwe = [
+    "CWE-89",
+]
+
+[[finding]]
+id = "CODE-deserialization-pickle"
+title = "Untrusted data loaded with pickle"
+severity = "high"
+affected = "app.py"
+description = "pickle.load()/loads() can execute arbitrary code while deserializing; if the data could come from a user, this is remote code execution."
+impact = "If the serialized data can be influenced by a user, loading it can run arbitrary code chosen by the attacker."
+evidence = "app.py:32: return pickle.loads(blob)  # F-DESERIALIZE: pickle on data from a cookie/session store"
+remediation = "Use a data-only format (JSON, or a schema-checked format) for anything that crosses a trust boundary. Only unpickle data you created yourself."
+cwe = [
+    "CWE-502",
+]
+
+[[finding]]
+id = "CODE-tls-verification-disabled-js"
+title = "TLS certificate verification disabled"
+severity = "high"
+affected = "auth.js"
+description = "TLS certificate verification is turned off, which allows a machine-in-the-middle to intercept or tamper with the connection unnoticed."
+impact = "A network-level attacker can intercept or alter this connection without being detected."
+evidence = "auth.js:19: return https.request(url, { rejectUnauthorized: false }); // disables TLS verification"
+remediation = "Remove the override. If an internal CA is involved, supply its certificate via the `ca` option instead of disabling verification."
+cwe = [
+    "CWE-295",
+]
+
+[[finding]]
+id = "CODE-injection-eval-js"
+title = "Use of eval()/Function() on dynamic input"
+severity = "high"
+affected = "auth.js"
+description = "eval() and the Function constructor run arbitrary code; if any part of the argument comes from a user, this is remote code execution."
+impact = "If any part of this input can be influenced by a user, an attacker could run their own commands or queries instead of the intended ones."
+evidence = "auth.js:23: return eval(rule); // arbitrary code execution"
+remediation = "Avoid eval()/Function(). Parse data with JSON.parse() or a format-specific parser instead."
+cwe = [
+    "CWE-95",
+]
+
+[[finding]]
+id = "CODE-injection-sql-js"
+title = "SQL query built from a variable"
+severity = "high"
+affected = "auth.js"
+description = "A SQL query is built by template-string interpolation or concatenation rather than passed as separate parameters; if any part comes from a user, this is SQL injection."
+impact = "If any part of this input can be influenced by a user, an attacker could run their own commands or queries instead of the intended ones."
+evidence = "auth.js:6: return db.query(`SELECT * FROM users WHERE id = ${userId}`); // SQL injection"
+remediation = "Use parameterized queries (e.g. `?` placeholders with a values array) instead of building the SQL string from variables."
+cwe = [
+    "CWE-89",
+]
+
+[[finding]]
+id = "DEP-npm-lodash"
+title = "lodash 4.17.15 has known vulnerabilities"
+severity = "high"
+affected = "lodash 4.17.15 (npm, from package.json)"
+description = "OSV.dev lists 5 known vulnerabilities for lodash 4.17.15."
+impact = "Depending on the specific vulnerability, this can range from limited information disclosure to full remote code execution; see the summaries below."
+evidence = "GHSA-29mw-wpgm-hmr9 (medium): Regular Expression Denial of Service (ReDoS) in lodash\nGHSA-35jh-r3h4-6jhm (high): Command Injection in lodash\nGHSA-p6mc-m468-83gw (high): Prototype Pollution in lodash\nGHSA-r5fr-rjxr-66jc (high): lodash vulnerable to Code Injection via `_.template` imports key names\nGHSA-xxjr-mmjv-4gpg (medium): Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions"
+remediation = "Upgrade lodash past the affected version(s). Check each listed ID at https://osv.dev/ for the fixed version."
+cve = [
+    "CVE-2020-28500",
+    "CVE-2020-8203",
+    "CVE-2021-23337",
+    "CVE-2025-13465",
+    "CVE-2026-4800",
+]
+
+[[finding]]
+id = "CODE-crypto-weak-hash-python"
+title = "Weak hash algorithm (MD5/SHA-1)"
+severity = "medium"
+affected = "app.py"
+description = "MD5 and SHA-1 are broken for integrity/collision resistance and too fast for password hashing."
+impact = "Data protected this way is weaker than it looks and may be recoverable by an attacker with realistic resources."
+evidence = "app.py:24: return hashlib.md5(password.encode()).hexdigest()  # F-CRYPTO: MD5 is not for passwords"
+remediation = "Use SHA-256 or better for integrity checks, and a slow, salted algorithm (bcrypt, scrypt, Argon2, or PBKDF2) for passwords."
+cwe = [
+    "CWE-327",
+    "CWE-916",
+]
+
+[[finding]]
+id = "CODE-crypto-weak-hash-js"
+title = "Weak hash algorithm (MD5/SHA-1)"
+severity = "medium"
+affected = "auth.js"
+description = "MD5 and SHA-1 are broken for integrity/collision resistance and too fast for password hashing."
+impact = "Data protected this way is weaker than it looks and may be recoverable by an attacker with realistic resources."
+evidence = "auth.js:14: return crypto.createHash(\"sha1\").update(token).digest(\"hex\"); // weak hash"
+remediation = "Use SHA-256 or better for integrity checks, and a slow, salted algorithm (bcrypt, scrypt, Argon2, or PBKDF2) for passwords."
+cwe = [
+    "CWE-327",
+    "CWE-916",
+]
+
+[[finding]]
+id = "DEP-pypi-requests"
+title = "requests 2.25.0 has known vulnerabilities"
+severity = "medium"
+affected = "requests 2.25.0 (PyPI, from requirements.txt)"
+description = "OSV.dev lists 8 known vulnerabilities for requests 2.25.0."
+impact = "Depending on the specific vulnerability, this can range from limited information disclosure to full remote code execution; see the summaries below."
+evidence = "GHSA-9hjg-9r4m-mvj7 (medium): Requests vulnerable to .netrc credentials leak via malicious URLs\nGHSA-9wx4-h78v-vm56 (medium): Requests `Session` object does not verify requests after making first request with verify=False\nGHSA-gc5v-m9x4-r6x2 (medium): Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function\nGHSA-j8r2-6x86-q33q (medium): Unintended leak of Proxy-Authorization header in requests\nPYSEC-2023-74 (medium): no summary given\nPYSEC-2026-1872 (medium): Requests vulnerable to .netrc credentials leak via malicious URLs\nPYSEC-2026-1873 (medium): Requests `Session` object does not verify requests after making first request with verify=False\nPYSEC-2026-2275 (medium): no summary given"
+remediation = "Upgrade requests past the affected version(s). Check each listed ID at https://osv.dev/ for the fixed version."
+cve = [
+    "CVE-2023-32681",
+    "CVE-2024-35195",
+    "CVE-2024-47081",
+    "CVE-2026-25645",
+]
